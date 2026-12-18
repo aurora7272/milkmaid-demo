@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>倒牛奶的女仆</title>
+<style>
+html,body{margin:0;height:100%;background:#15120f;color:#f5eee2;font:16px/1.5 "PingFang SC","Microsoft YaHei",sans-serif}
+main{min-height:100%;display:grid;place-items:center;padding:24px;box-sizing:border-box}
+form{width:min(360px,100%);display:grid;gap:14px}
+h1{font:600 28px/1.2 "Songti SC","SimSun",serif;margin:0 0 6px}
+input[type=password]{font:inherit;font-size:18px;min-height:48px;padding:0 16px;border-radius:24px;border:1px solid #6b6053;background:#221d18;color:inherit}
+input:focus-visible,button:focus-visible{outline:3px solid #e0b040;outline-offset:2px}
+button{min-height:48px;border:0;border-radius:24px;background:#f5eee2;color:#2b2620;font:inherit;font-weight:600;cursor:pointer}
+button:disabled{opacity:.5}
+label{display:flex;gap:8px;align-items:center;color:#c9bfb2}
+#msg{min-height:1.5em;color:#e9b7a8}
+progress{width:100%;height:6px;accent-color:#e0b040}
+</style></head><body>
+<main><form id="f">
+<h1>倒牛奶的女仆</h1>
+<input type="password" id="pw" placeholder="输入密码" autocomplete="current-password" aria-label="密码" required>
+<label><input type="checkbox" id="keep" checked>在这台电脑上记住密码</label>
+<button id="go">打开</button>
+<progress id="bar" max="1" value="0" hidden></progress>
+<div id="msg" role="status"></div>
+</form></main>
+<script>
+{
+// 素材都是加密的，用密码在浏览器里解开，不经过任何服务器
+const $=i=>document.getElementById(i),te=new TextEncoder(),b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
+const get=async(n,key)=>{const r=await fetch('d/'+n,{cache:'no-cache'});if(!r.ok)throw Error('missing '+n);const b=new Uint8Array(await r.arrayBuffer());return crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},key,b.slice(12))};
+async function keyFrom(pw){const k=await (await fetch('k.json',{cache:'no-cache'})).json(),base=await crypto.subtle.importKey('raw',te.encode(pw),'PBKDF2',false,['deriveKey']);
+ return crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(k.salt),iterations:k.iter,hash:'SHA-256'},base,{name:'AES-GCM',length:256},true,['decrypt'])}
+async function open(key,remember){
+ let list;try{list=JSON.parse(new TextDecoder().decode(await get('m.bin',key)))}catch(e){return false}
+ if(remember)store.set('mm-key',btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.exportKey('raw',key)))));
+ $('bar').hidden=false;$('msg').textContent='正在载入…';const U={},all=Object.entries(list.files);let done=0;
+ // 一次解开几个，进度条跟着走
+ const q=all.slice();await Promise.all(Array.from({length:6},async()=>{while(q.length){const[p,[n,t]]=q.shift();U[p]=URL.createObjectURL(new Blob([await get(n,key)],{type:t}));$('bar').value=++done/all.length}}));
+ let html=new TextDecoder().decode(await get(list.page,key));
+ html=html.replace('url(lib/font/serif.woff2)','url('+U['lib/font/serif.woff2']+')');
+ // 页面里按相对路径要的图片、声音、脚本，都换成解开后的地址
+ const shim=`<script>{const U=${JSON.stringify(U)},R=u=>{if(typeof u!=='string'||/^(blob:|data:|https?:)/.test(u))return u;const a=[];for(const s of u.split('?')[0].split('/')){if(s==='..')a.pop();else if(s&&s!=='.')a.push(s)}return U[a.join('/')]||u};
+ for(const C of[HTMLImageElement,HTMLScriptElement]){const d=Object.getOwnPropertyDescriptor(C.prototype,'src');Object.defineProperty(C.prototype,'src',{configurable:true,get(){return d.get.call(this)},set(v){d.set.call(this,R(v))}})}
+ const A=window.Audio;window.Audio=function(u){return new A(R(u))};window.Audio.prototype=A.prototype}<\/script>`;
+ html=html.replace('<head>','<head>'+shim);document.open();document.write(html);document.close();return true}
+$('f').onsubmit=async e=>{e.preventDefault();$('go').disabled=true;$('msg').textContent='正在核对密码…';
+ try{if(!await open(await keyFrom($('pw').value),$('keep').checked)){$('msg').textContent='密码不对，再试一次';$('go').disabled=false;$('pw').select()}}
+ catch(err){$('msg').textContent='打开失败：'+err.message;$('go').disabled=false}};
+const saved=store.get('mm-key');
+if(saved)crypto.subtle.importKey('raw',b64(saved),'AES-GCM',true,['decrypt']).then(k=>open(k,false)).then(ok=>{if(!ok)store.del('mm-key')}).catch(()=>store.del('mm-key'));
+}
+</script></body></html>
