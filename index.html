@@ -1,53 +1,65 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title>倒牛奶的女仆</title>
+<title>名画屏保 demo</title>
 <style>
-html,body{margin:0;height:100%;background:#15120f;color:#f5eee2;font:16px/1.5 "PingFang SC","Microsoft YaHei",sans-serif}
-main{min-height:100%;display:grid;place-items:center;padding:24px;box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:#15120f;color:#f5eee2;font:16px/1.5 "PingFang SC","Microsoft YaHei",sans-serif}
+main{min-height:100vh;display:grid;place-items:center;padding:24px;box-sizing:border-box}
+h1{font:600 30px/1.2 "Songti SC","SimSun",serif;margin:0 0 6px}
 form{width:min(360px,100%);display:grid;gap:14px}
-h1{font:600 28px/1.2 "Songti SC","SimSun",serif;margin:0 0 6px}
-input[type=password]{font:inherit;font-size:18px;min-height:48px;padding:0 16px;border-radius:24px;border:1px solid #6b6053;background:#221d18;color:inherit}
-input:focus-visible,button:focus-visible{outline:3px solid #e0b040;outline-offset:2px}
-button{min-height:48px;border:0;border-radius:24px;background:#f5eee2;color:#2b2620;font:inherit;font-weight:600;cursor:pointer}
+input{font:inherit;font-size:18px;min-height:48px;padding:0 16px;border-radius:24px;border:1px solid #6b6053;background:#221d18;color:inherit}
+input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #e0b040;outline-offset:2px}
+button{min-height:48px;border:0;border-radius:24px;background:#f5eee2;color:#2b2620;font:inherit;font-weight:600;cursor:pointer;padding:0 22px}
 button:disabled{opacity:.5}
-label{display:flex;gap:8px;align-items:center;color:#c9bfb2}
 #msg{min-height:1.5em;color:#e9b7a8}
-progress{width:100%;height:6px;accent-color:#e0b040}
+#home{width:min(980px,100%);display:grid;gap:22px}
+ul{list-style:none;margin:0;padding:0;display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+li a{display:grid;gap:6px;height:100%;box-sizing:border-box;padding:22px;border-radius:18px;background:#221d18;border:1px solid #3d352c;color:inherit;text-decoration:none}
+li a:hover{border-color:#e0b040}
+li b{font:600 22px/1.3 "Songti SC","SimSun",serif}
+li span{color:#c9bfb2}
+#out{justify-self:start;background:none;color:#c9bfb2;border:1px solid #4a4138;font-weight:400;min-height:44px}
+[hidden]{display:none!important}
 </style></head><body>
-<main><form id="f">
-<h1>倒牛奶的女仆</h1>
+<main>
+<form id="f" hidden>
+<h1>名画屏保 demo</h1>
 <input type="password" id="pw" placeholder="输入密码" autocomplete="current-password" aria-label="密码" required>
-<label><input type="checkbox" id="keep" checked>在这台电脑上记住密码</label>
 <button id="go">打开</button>
-<progress id="bar" max="1" value="0" hidden></progress>
 <div id="msg" role="status"></div>
-</form></main>
+</form>
+<section id="home" hidden>
+<h1>名画屏保 demo</h1>
+<ul>
+<li><a href="app/milkmaid-demo.html"><b>倒牛奶的女仆</b><span>黏土版和原画版。偷吃面包、八点闹钟叫起床、伸手接牛奶。</span></a></li>
+<li><a href="app/index.html"><b>名画报时</b><span>每个整点换一幅黏土风名画，人物和时间互动。</span></a></li>
+<li><a href="app/weather/index.html"><b>名画天气</b><span>七种天气配七幅原画，画会动，可以用手势玩天气。</span></a></li>
+</ul>
+<p>建议用 Chrome 或 Edge，打开后按 F11 全屏；用到摄像头时，浏览器询问请选“允许”。</p>
+<button id="out" type="button">在这台电脑上忘记密码</button>
+</section>
+<div id="wait" role="status">正在准备…</div>
+</main>
 <script>
 {
-// 素材都是加密的，用密码在浏览器里解开，不经过任何服务器
+// 内容都加密存放：密码换成钥匙，存在这台电脑的浏览器里；解密在 sw.js 里做，不经过任何服务器
 const $=i=>document.getElementById(i),te=new TextEncoder(),b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
-const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
-const get=async(n,key)=>{const r=await fetch('d/'+n,{cache:'no-cache'});if(!r.ok)throw Error('missing '+n);const b=new Uint8Array(await r.arrayBuffer());return crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},key,b.slice(12))};
-async function keyFrom(pw){const k=await (await fetch('k.json',{cache:'no-cache'})).json(),base=await crypto.subtle.importKey('raw',te.encode(pw),'PBKDF2',false,['deriveKey']);
- return crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(k.salt),iterations:k.iter,hash:'SHA-256'},base,{name:'AES-GCM',length:256},true,['decrypt'])}
-async function open(key,remember){
- let list;try{list=JSON.parse(new TextDecoder().decode(await get('m.bin',key)))}catch(e){return false}
- if(remember)store.set('mm-key',btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.exportKey('raw',key)))));
- $('bar').hidden=false;$('msg').textContent='正在载入…';const U={},all=Object.entries(list.files);let done=0;
- // 一次解开几个，进度条跟着走
- const q=all.slice();await Promise.all(Array.from({length:6},async()=>{while(q.length){const[p,[n,t]]=q.shift();U[p]=URL.createObjectURL(new Blob([await get(n,key)],{type:t}));$('bar').value=++done/all.length}}));
- let html=new TextDecoder().decode(await get(list.page,key));
- html=html.replace('url(lib/font/serif.woff2)','url('+U['lib/font/serif.woff2']+')');
- // 页面里按相对路径要的图片、声音、脚本，都换成解开后的地址
- const shim=`<script>{const U=${JSON.stringify(U)},R=u=>{if(typeof u!=='string'||/^(blob:|data:|https?:)/.test(u))return u;const a=[];for(const s of u.split('?')[0].split('/')){if(s==='..')a.pop();else if(s&&s!=='.')a.push(s)}return U[a.join('/')]||u};
- for(const C of[HTMLImageElement,HTMLScriptElement]){const d=Object.getOwnPropertyDescriptor(C.prototype,'src');Object.defineProperty(C.prototype,'src',{configurable:true,get(){return d.get.call(this)},set(v){d.set.call(this,R(v))}})}
- const A=window.Audio;window.Audio=function(u){return new A(R(u))};window.Audio.prototype=A.prototype}<\/script>`;
- html=html.replace('<head>','<head>'+shim);document.open();document.write(html);document.close();return true}
+const db=()=>new Promise((ok,no)=>{const r=indexedDB.open('milkmaid',1);r.onupgradeneeded=()=>r.result.createObjectStore('k');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const idb=async(op,v)=>{const d=await db();return new Promise((ok,no)=>{const t=d.transaction('k','readwrite'),s=t.objectStore('k'),r=op==='get'?s.get('key'):op==='put'?s.put(v,'key'):s.delete('key');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})};
+const check=async key=>{try{const b=new Uint8Array(await (await fetch('d/m.bin',{cache:'no-cache'})).arrayBuffer());await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},key,b.slice(12));return true}catch(e){return false}};
+const show=id=>{for(const k of['f','home','wait'])$(k).hidden=k!==id;if(id==='f')$('pw').focus()};
+const tell=m=>navigator.serviceWorker.controller&&navigator.serviceWorker.controller.postMessage(m);
+async function start(){
+ if(!('serviceWorker' in navigator)){$('wait').textContent='这个浏览器打不开，请用最新版 Chrome 或 Edge。';return}
+ await navigator.serviceWorker.register('sw.js');await navigator.serviceWorker.ready;
+ if(!navigator.serviceWorker.controller){location.reload();return}
+ const k=await idb('get').catch(()=>null);show(k&&await check(k)?'home':'f')}
 $('f').onsubmit=async e=>{e.preventDefault();$('go').disabled=true;$('msg').textContent='正在核对密码…';
- try{if(!await open(await keyFrom($('pw').value),$('keep').checked)){$('msg').textContent='密码不对，再试一次';$('go').disabled=false;$('pw').select()}}
- catch(err){$('msg').textContent='打开失败：'+err.message;$('go').disabled=false}};
-const saved=store.get('mm-key');
-if(saved)crypto.subtle.importKey('raw',b64(saved),'AES-GCM',true,['decrypt']).then(k=>open(k,false)).then(ok=>{if(!ok)store.del('mm-key')}).catch(()=>store.del('mm-key'));
+ try{const s=await (await fetch('k.json',{cache:'no-cache'})).json(),base=await crypto.subtle.importKey('raw',te.encode($('pw').value),'PBKDF2',false,['deriveKey']),
+  key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(s.salt),iterations:s.iter,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
+  if(await check(key)){await idb('put',key);tell('key');$('msg').textContent='';$('pw').value='';show('home')}else{$('msg').textContent='密码不对，再试一次';$('pw').select()}}
+ catch(err){$('msg').textContent='打开失败：'+err.message}$('go').disabled=false};
+$('out').onclick=async()=>{await idb('del');tell('forget');show('f')};
+start().catch(e=>{$('wait').textContent='打开失败：'+e.message});
 }
 </script></body></html>
