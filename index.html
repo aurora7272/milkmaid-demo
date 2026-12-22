@@ -47,7 +47,7 @@ const $=i=>document.getElementById(i),te=new TextEncoder(),b64=s=>Uint8Array.fro
 const db=()=>new Promise((ok,no)=>{const r=indexedDB.open('milkmaid',1);r.onupgradeneeded=()=>r.result.createObjectStore('k');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 const idb=async(op,v)=>{const d=await db();return new Promise((ok,no)=>{const t=d.transaction('k','readwrite'),s=t.objectStore('k'),r=op==='get'?s.get('key'):op==='put'?s.put(v,'key'):s.delete('key');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})};
 const check=async key=>{try{const b=new Uint8Array(await (await fetch('d/m.bin',{cache:'no-cache'})).arrayBuffer());await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},key,b.slice(12));return true}catch(e){return false}};
-const show=id=>{for(const k of['f','home','wait'])$(k).hidden=k!==id;if(id==='f')$('pw').focus()};
+const show=id=>{if(id==='home'&&new URLSearchParams(location.search).get('go')==='phone'){location.replace('app/phone.html'+location.hash);return}for(const k of['f','home','wait'])$(k).hidden=k!==id;if(id==='f')$('pw').focus()};
 const tell=m=>navigator.serviceWorker.controller&&navigator.serviceWorker.controller.postMessage(m);
 async function start(){
  if(!('serviceWorker' in navigator)){$('wait').textContent='这个浏览器打不开，请用最新版 Chrome 或 Edge。';return}
